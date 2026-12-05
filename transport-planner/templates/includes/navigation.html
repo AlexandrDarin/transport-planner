@@ -3,37 +3,34 @@
 <nav class="navbar navbar-expand-lg navbar-dark bg-dark shadow-sm">
     <div class="container">
         <a class="navbar-brand" href="{% url 'homepage:index' %}">
-            <img
-                src="{% static 'homepage/img/logo.png' %}"
-                alt="Transport Planner"
-                class="transport-logo"
-            >
+            <img src="{% static 'homepage/img/logo.png' %}" alt="Transport Planner" class="transport-logo">
         </a>
-        <button
-            class="navbar-toggler"
-            type="button"
-            data-bs-toggle="collapse"
-            data-bs-target="#mainNav"
-            aria-label="Открыть меню"
-        >
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-label="Открыть меню">
             <span class="navbar-toggler-icon"></span>
         </button>
         <div class="collapse navbar-collapse" id="mainNav">
-            <div class="navbar-nav ms-auto">
-                <a class="nav-link {% if view == 'homepage:index' %}active{% endif %}"
-                   href="{% url 'homepage:index' %}">Главная</a>
-                <a class="nav-link {% if ns == 'routes' %}active{% endif %}"
-                   href="{% url 'routes:list' %}">Маршруты</a>
-                <a class="nav-link {% if ns == 'stops' %}active{% endif %}"
-                   href="{% url 'stops:list' %}">Остановки</a>
-                <a class="nav-link {% if ns == 'trips' %}active{% endif %}"
-                   href="{% url 'trips:list' %}">Поездки</a>
-                <a class="nav-link {% if ns == 'users' %}active{% endif %}"
-                   href="{% url 'users:list' %}">Пользователи</a>
-                <a class="nav-link {% if view == 'homepage:statistics' %}active{% endif %}"
-                   href="{% url 'homepage:statistics' %}">Статистика</a>
-                <a class="nav-link {% if view == 'homepage:about' %}active{% endif %}"
-                   href="{% url 'homepage:about' %}">О проекте</a>
+            <div class="navbar-nav ms-auto align-items-lg-center">
+                <a class="nav-link {% if view == 'homepage:index' %}active{% endif %}" href="{% url 'homepage:index' %}">Главная</a>
+                <a class="nav-link {% if ns == 'routes' %}active{% endif %}" href="{% url 'routes:list' %}">Маршруты</a>
+                <a class="nav-link {% if ns == 'stops' %}active{% endif %}" href="{% url 'stops:list' %}">Остановки</a>
+                {% if request.user.is_authenticated %}
+                    <a class="nav-link {% if ns == 'trips' %}active{% endif %}" href="{% url 'trips:list' %}">Мои поездки</a>
+                {% endif %}
+                <a class="nav-link {% if ns == 'users' %}active{% endif %}" href="{% url 'users:list' %}">Пассажиры</a>
+                <a class="nav-link {% if view == 'homepage:statistics' %}active{% endif %}" href="{% url 'homepage:statistics' %}">Статистика</a>
+                <a class="nav-link {% if view == 'homepage:about' %}active{% endif %}" href="{% url 'homepage:about' %}">О проекте</a>
+                {% if request.user.is_authenticated %}
+                    {% if is_trip_manager %}<span class="badge bg-warning text-dark ms-lg-2">Менеджер</span>{% endif %}
+                    <a class="nav-link {% if view == 'accounts:profile' %}active{% endif %}" href="{% url 'accounts:profile' %}">{{ request.user.name|default:request.user.username }}</a>
+                    <a class="nav-link" href="{% url 'accounts:password_change' %}">Сменить пароль</a>
+                    <form method="post" action="{% url 'accounts:logout' %}" class="d-inline">
+                        {% csrf_token %}
+                        <button class="btn btn-link nav-link border-0" type="submit">Выйти</button>
+                    </form>
+                {% else %}
+                    <a class="nav-link {% if view == 'accounts:login' %}active{% endif %}" href="{% url 'accounts:login' %}">Войти</a>
+                    <a class="nav-link {% if view == 'accounts:register' %}active{% endif %}" href="{% url 'accounts:register' %}">Регистрация</a>
+                {% endif %}
             </div>
         </div>
     </div>

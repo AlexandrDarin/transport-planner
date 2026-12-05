@@ -14,6 +14,24 @@ def users_list(request):
 
 def user_detail(request, user_id):
     passenger = Passenger.objects.annotate(trip_count=Count('trips')).filter(pk=user_id).first()
-    trips = passenger.trips.select_related('route', 'origin_stop', 'destination_stop').order_by('-trip_date') if passenger else []
-    spent = passenger.trips.active().aggregate(total=Coalesce(Sum(ExpressionWrapper(F('route__base_price') * Case(When(passenger__has_benefits=True, then=Value(0.5)), default=Value(1.0)), output_field=FloatField())), Value(0.0))) if passenger else {'total': 0}
+    passenger_trips = passenger.trips.all() if passenger else []
+    if passenger and request.user.is_authenticated:
+        passenger_trips = passenger_trips.filter(owner=request.user)
+    elif passenger:
+        passenger_trips = passenger_trips.none()
+    trips = passenger_trips.select_related(
+        'route', 'origin_stop', 'destination_stop'
+    ).order_by('-trip_date') if passenger else []
+    spent = passenger_trips.active().aggregate(
+        total=Coalesce(
+            Sum(ExpressionWrapper(
+                F('route__base_price') * Case(
+                    When(passenger__has_benefits=True, then=Value(0.5)),
+                    default=Value(1.0),
+                ),
+                output_field=FloatField(),
+            )),
+            Value(0.0),
+        )
+    ) if passenger else {'total': 0}
     return render(request, 'users_app/detail.html', {'user_item': passenger, 'trips': trips, 'spent': spent}, status=404 if passenger is None else 200)

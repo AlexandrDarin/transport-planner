@@ -45,7 +45,7 @@ class TripFilterForm(forms.Form):
         required=False,
         choices=STATUS_CHOICES,
         label="Статус",
-        initial="all",
+        initial="active",
         widget=forms.Select(attrs={"class": "form-select"}),
     )
     sort = forms.ChoiceField(

@@ -7,6 +7,7 @@ import tempfile
 from unittest import skipUnless
 
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -22,6 +23,11 @@ from .models import Trip
 
 class TripFormsTests(TestCase):
     def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username='trip-owner', email='trip-owner@example.test',
+            name='Владелец поездок', password='Test-pass-12345'
+        )
+        self.client.force_login(self.user)
         self.route = Route.objects.create(
             number="ТЕСТ-11",
             transport_type="Автобус",
@@ -83,9 +89,11 @@ class TripFormsTests(TestCase):
         response = self.client.post(
             reverse("trips:create"), self.valid_trip_data()
         )
-        self.assertRedirects(response, reverse("trips:list"))
+        trip = Trip.objects.get()
+        self.assertRedirects(response, reverse("trips:detail", args=[trip.pk]))
         self.assertEqual(Trip.objects.count(), 1)
-        self.assertEqual(Trip.objects.get().status, Trip.Status.ACTIVE)
+        self.assertEqual(trip.status, Trip.Status.ACTIVE)
+        self.assertEqual(trip.owner, self.user)
 
     def test_trip_create_rejects_busy_route(self):
         trip_date = timezone.localdate() + timedelta(days=2)
@@ -111,6 +119,7 @@ class TripFormsTests(TestCase):
             origin_stop=self.origin,
             destination_stop=self.destination,
             trip_date=timezone.localdate() + timedelta(days=2),
+            owner=self.user,
         )
         url = reverse("trips:cancel", args=[trip.pk])
         self.assertEqual(self.client.get(url).status_code, 405)
@@ -127,6 +136,7 @@ class TripFormsTests(TestCase):
             origin_stop=self.origin,
             destination_stop=self.destination,
             trip_date=timezone.localdate() + timedelta(days=2),
+            owner=self.user,
         )
         response = self.client.get(reverse("trips:update", args=[trip.pk]))
         self.assertEqual(response.status_code, 200)
@@ -145,6 +155,7 @@ class TripFormsTests(TestCase):
             origin_stop=self.origin,
             destination_stop=self.destination,
             trip_date=trip_date,
+            owner=self.user,
         )
         second = Trip.objects.create(
             route=self.other_route,
@@ -152,6 +163,7 @@ class TripFormsTests(TestCase):
             origin_stop=self.origin,
             destination_stop=self.destination,
             trip_date=trip_date,
+            owner=self.user,
         )
         response = self.client.post(
             reverse("trips:update", args=[second.pk]),
@@ -173,12 +185,15 @@ class TripFormsTests(TestCase):
             destination_stop=self.destination,
             trip_date=trip_date,
             status=Trip.Status.CANCELLED,
+            owner=self.user,
         )
         response = self.client.post(
             reverse("trips:create"),
             self.valid_trip_data(trip_date=trip_date.isoformat()),
         )
-        self.assertRedirects(response, reverse("trips:list"))
+        created_trip = Trip.objects.exclude(pk=old_trip.pk).get()
+        self.assertRedirects(response, reverse("trips:detail", args=[created_trip.pk]))
+        self.assertEqual(created_trip.owner, self.user)
         self.assertEqual(Trip.objects.count(), 2)
         self.assertEqual(old_trip.status, Trip.Status.CANCELLED)
 
@@ -194,6 +209,7 @@ class TripFormsTests(TestCase):
             origin_stop=self.origin,
             destination_stop=self.destination,
             trip_date=timezone.localdate() + timedelta(days=2),
+            owner=self.user,
         )
         response = self.client.get(reverse("trips:detail", args=[trip.pk]))
         self.assertEqual(response.status_code, 200)
@@ -211,6 +227,7 @@ class TripFormsTests(TestCase):
             destination_stop=self.destination,
             trip_date=timezone.localdate() + timedelta(days=2),
             status=Trip.Status.CANCELLED,
+            owner=self.user,
         )
         self.assertEqual(
             self.client.get(reverse("trips:update", args=[trip.pk])).status_code,
@@ -226,7 +243,6 @@ class RouteFormTests(TestCase):
             {"number", "transport_type", "base_price", "travel_time_minutes", "image"},
         )
         self.assertFalse(form.fields["image"].required)
-
 
     @skipUnless(importlib.util.find_spec("PIL"), "Для теста загрузки требуется Pillow.")
     def test_route_image_upload_is_saved_and_displayed(self):

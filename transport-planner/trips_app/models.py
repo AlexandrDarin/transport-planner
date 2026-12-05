@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 
 
@@ -27,6 +28,14 @@ class Trip(models.Model):
 
     route = models.ForeignKey('routes_app.Route', on_delete=models.PROTECT, related_name='trips', verbose_name='Маршрут')
     passenger = models.ForeignKey('users_app.Passenger', on_delete=models.PROTECT, related_name='trips', verbose_name='Пассажир')
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="created_trips",
+        verbose_name="Создал пользователь",
+        null=True,
+        blank=True,
+    )
     origin_stop = models.ForeignKey('stops_app.Stop', on_delete=models.PROTECT, related_name='departures', verbose_name='Остановка отправления')
     destination_stop = models.ForeignKey('stops_app.Stop', on_delete=models.PROTECT, related_name='arrivals', verbose_name='Остановка прибытия')
     trip_date = models.DateField('Дата поездки', db_index=True)
@@ -39,6 +48,9 @@ class Trip(models.Model):
         ordering = ('-trip_date', '-pk')
         verbose_name = 'поездка'
         verbose_name_plural = 'Поездки'
+        permissions = [
+            ("cancel_trip", "Может отменять любые поездки"),
+        ]
         indexes = [models.Index(fields=('route', 'trip_date', 'status'), name='trip_route_date_status_idx')]
 
     @property

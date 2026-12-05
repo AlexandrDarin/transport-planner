@@ -1,27 +1,20 @@
 {% extends "base.html" %}
 
-{% block title %}Поездки – Сервис планирования поездок{% endblock %}
+{% block title %}Мои поездки — Transport Planner{% endblock %}
 
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
     <div>
-        <h1>Поездки</h1>
-        <p class="text-secondary mb-0">Информация о поездках и стоимости с учётом льгот.</p>
+        <h1>{% if is_trip_manager %}Поездки пользователей{% else %}Мои поездки{% endif %}</h1>
+        <p class="text-secondary mb-0">
+            {% if is_trip_manager %}
+                Вы просматриваете поездки всех пользователей как менеджер.
+            {% else %}
+                Здесь отображаются поездки, созданные из вашей учётной записи.
+            {% endif %}
+        </p>
     </div>
-<<<<<<< HEAD
     <a class="btn btn-primary" href="{% url 'trips:create' %}">Создать поездку</a>
-=======
-    <div class="btn-group">
-        <a class="btn btn-outline-primary {% if status == 'all' %}active{% endif %}"
-           href="?status=all">Все</a>
-        <a class="btn btn-outline-primary {% if status == 'active' %}active{% endif %}"
-           href="?status=active">Активные</a>
-        <a class="btn btn-outline-primary {% if status == 'cancelled' %}active{% endif %}"
-           href="?status=cancelled">Отменённые</a>
-        <a class="btn btn-outline-primary {% if status == 'completed' %}active{% endif %}"
-           href="?status=completed">Завершённые</a>
-    </div>
->>>>>>> 5474caf0f7714bfeba7f8bb98d28facb67b46cf3
 </div>
 
 <div class="row g-3 mb-4">
@@ -37,7 +30,6 @@
         <div class="stat-value">{{ stats.cancelled|default:0 }}</div>
         <div class="stat-label">отменённых</div>
     </div></div>
-<<<<<<< HEAD
     <div class="col-6 col-lg-3"><div class="stat-card">
         <div class="stat-value">{{ stats.completed|default:0 }}</div>
         <div class="stat-label">завершённых</div>
@@ -73,22 +65,12 @@
     </div>
 </form>
 
-=======
-    <div class="col-4"><div class="stat-card"><div class="stat-value">{{ stats.completed|default:0 }}</div><div class="stat-label">завершённых</div></div></div>
-</div>
-<form method="get" class="row g-2 mb-3">
-    <input type="hidden" name="status" value="{{ status }}">
-    <div class="col-md-5"><input class="form-control" name="q" value="{{ query }}" placeholder="Маршрут, пассажир или остановка"></div>
-    <div class="col-md-3"><input class="form-control" type="date" name="date" value="{{ selected_date }}"></div>
-    <div class="col-md-2"><select class="form-select" name="sort"><option value="date" {% if sort == 'date' %}selected{% endif %}>Сначала новые</option><option value="date_asc" {% if sort == 'date_asc' %}selected{% endif %}>Сначала старые</option><option value="route" {% if sort == 'route' %}selected{% endif %}>По маршруту</option><option value="passenger" {% if sort == 'passenger' %}selected{% endif %}>По пассажиру</option></select></div>
-    <div class="col-md-2"><button class="btn btn-primary w-100" type="submit">Применить</button></div>
-</form>
->>>>>>> 5474caf0f7714bfeba7f8bb98d28facb67b46cf3
 <div class="table-responsive card">
-    <table class="table table-hover mb-0">
+    <table class="table table-hover mb-0 align-middle">
         <thead>
             <tr>
                 <th>№</th><th>Маршрут</th><th>Пассажир</th>
+                {% if is_trip_manager %}<th>Владелец</th>{% endif %}
                 <th>Откуда → Куда</th><th>Дата</th><th>Цена</th><th>Статус</th><th>Действия</th>
             </tr>
         </thead>
@@ -98,6 +80,7 @@
                 <td><a href="{% url 'trips:detail' trip.id %}">#{{ trip.id }}</a></td>
                 <td><a href="{% url 'routes:detail' trip.route_id %}">{{ trip.route_number }}</a></td>
                 <td>{{ trip.passenger }}</td>
+                {% if is_trip_manager %}<td>{{ trip.owner|default:"Не назначен" }}</td>{% endif %}
                 <td>{{ trip.origin }} → {{ trip.destination }}</td>
                 <td>{{ trip.trip_date }}</td>
                 <td>{{ trip.price|floatformat:2 }} ₽</td>
@@ -105,11 +88,15 @@
                 <td>
                     {% if trip.status == 'active' %}
                         <div class="d-flex flex-wrap gap-1">
-                            <a class="btn btn-sm btn-outline-primary" href="{% url 'trips:update' trip.id %}">Изменить</a>
-                            <form method="post" action="{% url 'trips:cancel' trip.id %}">
-                                {% csrf_token %}
-                                <button class="btn btn-sm btn-outline-danger" type="submit">Отменить</button>
-                            </form>
+                            {% if trip.owner_id == request.user.id or perms.trips_app.change_trip %}
+                                <a class="btn btn-sm btn-outline-primary" href="{% url 'trips:update' trip.id %}">Изменить</a>
+                            {% endif %}
+                            {% if trip.owner_id == request.user.id or perms.trips_app.cancel_trip %}
+                                <form method="post" action="{% url 'trips:cancel' trip.id %}">
+                                    {% csrf_token %}
+                                    <button class="btn btn-sm btn-outline-danger" type="submit">Отменить</button>
+                                </form>
+                            {% endif %}
                         </div>
                     {% else %}
                         <span class="text-secondary small">Нет действий</span>
@@ -118,7 +105,7 @@
             </tr>
             {% empty %}
             <tr>
-                <td colspan="8" class="text-center text-secondary py-4">
+                <td colspan="{% if is_trip_manager %}9{% else %}8{% endif %}" class="text-center text-secondary py-4">
                     Поездок по заданным условиям не найдено.
                 </td>
             </tr>
@@ -126,17 +113,18 @@
         </tbody>
     </table>
 </div>
-{% if page_obj %}
-<nav class="mt-3" aria-label="Пагинация"><ul class="pagination">
-<<<<<<< HEAD
-{% if page_obj.has_previous %}<li class="page-item"><a class="page-link" href="?q={{ query|urlencode }}&date={{ selected_date }}&status={{ status }}&sort={{ sort }}&page={{ page_obj.previous_page_number }}">Назад</a></li>{% endif %}
-<li class="page-item disabled"><span class="page-link">Страница {{ page_obj.number }} из {{ page_obj.paginator.num_pages }}</span></li>
-{% if page_obj.has_next %}<li class="page-item"><a class="page-link" href="?q={{ query|urlencode }}&date={{ selected_date }}&status={{ status }}&sort={{ sort }}&page={{ page_obj.next_page_number }}">Вперёд</a></li>{% endif %}
-=======
-{% if page_obj.has_previous %}<li class="page-item"><a class="page-link" href="?status={{ status }}&q={{ query|urlencode }}&date={{ selected_date }}&sort={{ sort }}&page={{ page_obj.previous_page_number }}">Назад</a></li>{% endif %}
-<li class="page-item disabled"><span class="page-link">Страница {{ page_obj.number }} из {{ page_obj.paginator.num_pages }}</span></li>
-{% if page_obj.has_next %}<li class="page-item"><a class="page-link" href="?status={{ status }}&q={{ query|urlencode }}&date={{ selected_date }}&sort={{ sort }}&page={{ page_obj.next_page_number }}">Вперёд</a></li>{% endif %}
->>>>>>> 5474caf0f7714bfeba7f8bb98d28facb67b46cf3
-</ul></nav>
+
+{% if page_obj.paginator.num_pages > 1 %}
+<nav class="mt-3" aria-label="Пагинация">
+    <ul class="pagination">
+        {% if page_obj.has_previous %}
+            <li class="page-item"><a class="page-link" href="?q={{ query|urlencode }}&date={{ selected_date }}&status={{ status }}&sort={{ sort }}&page={{ page_obj.previous_page_number }}">Назад</a></li>
+        {% endif %}
+        <li class="page-item disabled"><span class="page-link">Страница {{ page_obj.number }} из {{ page_obj.paginator.num_pages }}</span></li>
+        {% if page_obj.has_next %}
+            <li class="page-item"><a class="page-link" href="?q={{ query|urlencode }}&date={{ selected_date }}&status={{ status }}&sort={{ sort }}&page={{ page_obj.next_page_number }}">Вперёд</a></li>
+        {% endif %}
+    </ul>
+</nav>
 {% endif %}
 {% endblock %}

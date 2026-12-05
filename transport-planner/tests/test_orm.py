@@ -5,6 +5,7 @@ from routes_app.models import Route
 from stops_app.models import Stop
 from users_app.models import Passenger
 from trips_app.models import Trip
+from django.contrib.auth import get_user_model
 
 pytestmark = pytest.mark.django_db
 
@@ -15,7 +16,14 @@ def sample_graph():
     start = Stop.objects.create(name='Начальная', city='Тестоград')
     finish = Stop.objects.create(name='Конечная', city='Тестоград')
     passenger = Passenger.objects.create(name='Тестовый пассажир', age=30, has_benefits=True)
-    trip = Trip.objects.create(route=route, passenger=passenger, origin_stop=start, destination_stop=finish, trip_date='2030-01-01')
+    owner = get_user_model().objects.create_user(
+        username='orm-owner', email='orm-owner@example.test',
+        name='Владелец теста', password='Test-pass-12345'
+    )
+    trip = Trip.objects.create(
+        route=route, passenger=passenger, origin_stop=start,
+        destination_stop=finish, trip_date='2030-01-01', owner=owner
+    )
     return route, start, finish, passenger, trip
 
 
@@ -50,6 +58,9 @@ def test_route_search_filter_sort_and_aggregation(sample_graph):
 def test_web_pages_and_trip_filters(sample_graph):
     client = Client()
     assert client.get(reverse('routes:list'), {'q': 'X-10'}).status_code == 200
+    assert client.get(reverse('trips:list')).status_code == 302
+    owner = sample_graph[-1].owner
+    client.force_login(owner)
     assert client.get(reverse('trips:list'), {'status': 'active', 'page': '1'}).status_code == 200
     assert client.get(reverse('homepage:statistics')).status_code == 200
     assert client.get(reverse('trips:detail', args=[sample_graph[-1].pk])).status_code == 200
@@ -76,7 +87,7 @@ def test_completed_status_and_route_slug(sample_graph):
 def test_admin_changelists_open_for_staff(sample_graph):
     from django.contrib.auth import get_user_model
     user = get_user_model().objects.create_superuser(
-        username='admin-test', email='admin@example.test', password='test-pass-12345'
+        username='admin-test', email='admin@example.test', name='Администратор', password='test-pass-12345'
     )
     client = Client()
     client.force_login(user)
